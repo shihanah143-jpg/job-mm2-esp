@@ -1,0 +1,119 @@
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+-- الواجهة
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 450, 0, 300)
+MainFrame.Position = UDim2.new(0.5, -225, 0.5, -150)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 15)
+
+-- كود السحب (Draggable)
+local dragging, dragInput, dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true; dragStart = input.Position; startPos = MainFrame.Position
+    end
+end)
+MainFrame.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement then dragInput = input end end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
+
+-- الأزرار العلوية (حجم وسط)
+local CloseBtn = Instance.new("TextButton", MainFrame)
+CloseBtn.Text = "X"; CloseBtn.Size = UDim2.new(0, 26, 0, 26); CloseBtn.Position = UDim2.new(1, -32, 0, 8)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(190, 0, 0); CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 14
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+
+local Info = Instance.new("TextLabel", MainFrame)
+Info.Text = "(K close/open)"; Info.Size = UDim2.new(0, 100, 0, 26); Info.Position = UDim2.new(1, -135, 0, 8)
+Info.TextColor3 = Color3.fromRGB(180, 180, 180); Info.BackgroundTransparency = 1
+Info.TextSize = 13; Info.Font = Enum.Font.GothamMedium; Info.TextXAlignment = Enum.TextXAlignment.Right
+
+-- القائمة والصفحات
+local Sidebar = Instance.new("Frame", MainFrame)
+Sidebar.Size = UDim2.new(0, 100, 1, 0); Sidebar.BackgroundColor3 = Color3.fromRGB(15,15,20)
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0,15)
+
+local Pages = Instance.new("Frame", MainFrame)
+Pages.Size = UDim2.new(1, -110, 1, -50); Pages.Position = UDim2.new(0, 105, 0, 45); Pages.BackgroundTransparency = 1
+
+local function CreatePage()
+    local p = Instance.new("Frame", Pages); p.Size = UDim2.new(1,0,1,0); p.BackgroundTransparency = 1; p.Visible = false; return p
+end
+local PMain = CreatePage(); local PPlayer = CreatePage(); local PTroll = CreatePage()
+
+-- Main
+local Job = Instance.new("TextLabel", PMain)
+Job.Text = "jobmm2"; Job.Size = UDim2.new(1,0,1,0); Job.TextColor3 = Color3.fromRGB(0, 170, 255); Job.Font = Enum.Font.GothamBold; Job.TextSize = 35; Job.BackgroundTransparency = 1
+
+-- Toggle
+local function CreateToggle(parent, text, y, callback)
+    local b = Instance.new("TextButton", parent)
+    b.Text = text; b.Size = UDim2.new(1, -20, 0, 40); b.Position = UDim2.new(0, 10, 0, y)
+    b.BackgroundColor3 = Color3.fromRGB(35,35,40); b.TextColor3 = Color3.new(1,1,1); Instance.new("UICorner", b)
+    local act = false; b.MouseButton1Click:Connect(function() act = not act; callback(act, b) end)
+end
+
+-- Player (Noclip & Jump)
+local noclip = false
+RunService.Stepped:Connect(function()
+    if noclip and game.Players.LocalPlayer.Character then
+        for _, v in pairs(game.Players.LocalPlayer.Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
+    end
+end)
+CreateToggle(PPlayer, "Noclip", 10, function(s, b) noclip = s; b.BackgroundColor3 = s and Color3.fromRGB(0,180,100) or Color3.fromRGB(35,35,40) end)
+
+local infJ = false
+UserInputService.JumpRequest:Connect(function() if infJ then game.Players.LocalPlayer.Character.Humanoid:ChangeState("Jumping") end end)
+CreateToggle(PPlayer, "Inf Jump", 60, function(s, b) infJ = s; b.BackgroundColor3 = s and Color3.fromRGB(0,180,100) or Color3.fromRGB(35,35,40) end)
+
+-- المنطق المصلح لـ ESP
+local function CleanESP(char)
+    if char:FindFirstChild("Highlight") then char.Highlight:Destroy() end
+end
+
+local function ManageESP(role, clr, state)
+    for _, p in pairs(game.Players:GetPlayers()) do
+        if p ~= game.Players.LocalPlayer and p.Character then
+            local hasKnife = p.Backpack:FindFirstChild("Knife") or p.Character:FindFirstChild("Knife")
+            local hasGun = p.Backpack:FindFirstChild("Gun") or p.Character:FindFirstChild("Gun")
+            
+            local isTarget = false
+            if role == "K" and hasKnife then isTarget = true
+            elseif role == "S" and hasGun then isTarget = true
+            elseif role == "I" and not hasKnife and not hasGun then isTarget = true end
+            
+            if state and isTarget then
+                CleanESP(p.Character) -- مسح أي تحديد قديم
+                local h = Instance.new("Highlight", p.Character)
+                h.FillColor = clr; h.OutlineColor = Color3.new(1,1,1)
+            elseif not state then
+                CleanESP(p.Character)
+            end
+        end
+    end
+end
+
+CreateToggle(PTroll, "ESP Killer", 10, function(s, b) b.BackgroundColor3 = s and Color3.new(1,0,0) or Color3.fromRGB(35,35,40); ManageESP("K", Color3.new(1,0,0), s) end)
+CreateToggle(PTroll, "ESP Sheriff", 60, function(s, b) b.BackgroundColor3 = s and Color3.new(0,0,1) or Color3.fromRGB(35,35,40); ManageESP("S", Color3.new(0,0,1), s) end)
+CreateToggle(PTroll, "ESP Innocent", 110, function(s, b) b.BackgroundColor3 = s and Color3.new(0,1,0) or Color3.fromRGB(35,35,40); ManageESP("I", Color3.new(0,1,0), s) end)
+
+-- Sidebar Tabs
+local function Tab(t, y, pg)
+    local b = Instance.new("TextButton", Sidebar); b.Text = t; b.Size = UDim2.new(1,-10,0,40); b.Position = UDim2.new(0,5,0,y)
+    b.BackgroundColor3 = Color3.fromRGB(25,25,30); b.TextColor3 = Color3.new(1,1,1); Instance.new("UICorner", b)
+    b.MouseButton1Click:Connect(function() PMain.Visible = false; PPlayer.Visible = false; PTroll.Visible = false; pg.Visible = true end)
+end
+Tab("Main", 10, PMain); Tab("Player", 60, PPlayer); Tab("Troll", 110, PTroll); PMain.Visible = true
+
+-- Toggle visibility
+UserInputService.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.K then MainFrame.Visible = not MainFrame.Visible end end)
